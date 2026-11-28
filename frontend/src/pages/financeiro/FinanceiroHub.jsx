@@ -8,6 +8,7 @@ import {
   Wallet,
 } from "lucide-react";
 import ModuleHub from "../../components/gerais/ModuleHub";
+import BaseSelect from "../../components/gerais/BaseSelect";
 import { homeDictionary } from "../../constants/dictionaries";
 import {
   homeSectionAccentLineClass,
@@ -17,11 +18,34 @@ import {
 } from "../home/homeUi";
 import { api } from "../../services/api";
 import { formatarMoeda } from "../obras/detalhe/utils/formatters";
-import { agregarEmprestimosPorPapel } from "./emprestimosHub";
+import {
+  agregarEmprestimosPorPapel,
+  filtrarEmprestimosPorConcessao,
+  listarAnosConcessao,
+} from "./emprestimosHub";
+
+const MES_TODOS = "todos";
 
 const d = homeDictionary;
 const hub = d.financeiroHub;
 const m = d.modulos;
+
+function opcoesMesEmprestimos() {
+  const meses = Array.from({ length: 12 }, (_, index) => {
+    const value = String(index + 1).padStart(2, "0");
+    const nome = new Date(2000, index, 1).toLocaleString("pt-BR", {
+      month: "long",
+    });
+    return {
+      value,
+      label: nome.charAt(0).toUpperCase() + nome.slice(1),
+    };
+  });
+  return [
+    { value: MES_TODOS, label: hub.emprestimosFiltroTodosMeses },
+    ...meses,
+  ];
+}
 
 const EMPRESTIMOS_VAZIO = {
   totalEmprestado: 0,
@@ -121,16 +145,21 @@ function ColunaHubEmprestimos({ titulo, descricao, vazio, itens }) {
 export default function FinanceiroHub() {
   const navigate = useNavigate();
   const [loadingEmprestimos, setLoadingEmprestimos] = useState(true);
-  const [emprestimos, setEmprestimos] = useState(EMPRESTIMOS_VAZIO);
+  const [linhasAbertas, setLinhasAbertas] = useState([]);
+  const [anoFiltro, setAnoFiltro] = useState(() =>
+    String(new Date().getFullYear()),
+  );
+  const [mesFiltro, setMesFiltro] = useState(MES_TODOS);
+  const mesesOpcoes = useMemo(() => opcoesMesEmprestimos(), []);
 
   const carregarEmprestimos = useCallback(async () => {
     setLoadingEmprestimos(true);
     try {
       const movs = await api.getEmprestimos({ apenasAbertos: true });
-      setEmprestimos(agregarEmprestimosPorPapel(movs));
+      setLinhasAbertas(movs || []);
     } catch (error) {
       console.error("[FinanceiroHub] emprestimos:", error);
-      setEmprestimos(EMPRESTIMOS_VAZIO);
+      setLinhasAbertas([]);
     } finally {
       setLoadingEmprestimos(false);
     }
@@ -173,12 +202,41 @@ export default function FinanceiroHub() {
     [navigate],
   );
 
+  const posicaoAberta = useMemo(
+    () =>
+      linhasAbertas.length
+        ? agregarEmprestimosPorPapel(linhasAbertas)
+        : EMPRESTIMOS_VAZIO,
+    [linhasAbertas],
+  );
+
+  const anosOpcoes = useMemo(() => {
+    const anoAtual = new Date().getFullYear();
+    return listarAnosConcessao(linhasAbertas, anoAtual).map((ano) => ({
+      value: String(ano),
+      label: String(ano),
+    }));
+  }, [linhasAbertas]);
+
+  useEffect(() => {
+    if (anosOpcoes.some((opcao) => opcao.value === anoFiltro)) return;
+    setAnoFiltro(String(new Date().getFullYear()));
+  }, [anosOpcoes, anoFiltro]);
+
+  const emprestimosPeriodo = useMemo(() => {
+    const recorte = filtrarEmprestimosPorConcessao(linhasAbertas, {
+      ano: anoFiltro,
+      mes: mesFiltro,
+    });
+    return agregarEmprestimosPorPapel(recorte);
+  }, [linhasAbertas, anoFiltro, mesFiltro]);
+
   const resumo = useMemo(
     () => [
       {
         id: "relacoes",
         label: hub.metricEmprestimosRelacoes,
-        value: loadingEmprestimos ? "…" : emprestimos.qtdRelacoes,
+        value: loadingEmprestimos ? "…" : posicaoAberta.qtdRelacoes,
         icon: <Handshake className="h-5 w-5" />,
         theme: "primary",
       },
@@ -187,12 +245,12 @@ export default function FinanceiroHub() {
         label: hub.metricEmprestimosVolume,
         value: loadingEmprestimos
           ? "…"
-          : `R$ ${formatarMoeda(emprestimos.totalEmprestado)}`,
+          : `R$ ${formatarMoeda(posicaoAberta.totalEmprestado)}`,
         icon: <Wallet className="h-5 w-5" />,
         theme: "amber",
       },
     ],
-    [emprestimos, loadingEmprestimos],
+    [posicaoAberta, loadingEmprestimos],
   );
 
   return (
@@ -220,6 +278,44 @@ export default function FinanceiroHub() {
               {hub.emprestimosDescricao}
             </p>
           </div>
+          <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:items-end">
+            <div className="min-w-0 sm:w-[140px]">
+              <label
+                htmlFor="emprestimos-filtro-ano"
+                className="mb-1.5 block text-[10px] font-bold uppercase tracking-[0.18em] text-text-muted"
+              >
+                {hub.emprestimosFiltroAno}
+              </label>
+              <BaseSelect
+                id="emprestimos-filtro-ano"
+                searchable={false}
+                value={anoFiltro}
+                onChange={(e) => setAnoFiltro(e.target.value)}
+                options={anosOpcoes}
+                wrapperClassName="w-full"
+                className="h-11 w-full"
+                aria-label={hub.emprestimosFiltroAno}
+              />
+            </div>
+            <div className="min-w-0 sm:w-[200px]">
+              <label
+                htmlFor="emprestimos-filtro-mes"
+                className="mb-1.5 block text-[10px] font-bold uppercase tracking-[0.18em] text-text-muted"
+              >
+                {hub.emprestimosFiltroMes}
+              </label>
+              <BaseSelect
+                id="emprestimos-filtro-mes"
+                searchable={false}
+                value={mesFiltro}
+                onChange={(e) => setMesFiltro(e.target.value)}
+                options={mesesOpcoes}
+                wrapperClassName="w-full"
+                className="h-11 w-full"
+                aria-label={hub.emprestimosFiltroMes}
+              />
+            </div>
+          </div>
         </div>
 
         {loadingEmprestimos ? (
@@ -236,14 +332,14 @@ export default function FinanceiroHub() {
             <ColunaHubEmprestimos
               titulo={hub.emprestimosColunaEmprestado}
               descricao={hub.emprestimosColunaEmprestadoSub}
-              vazio={hub.emprestimosVazioEmprestado}
-              itens={emprestimos.emprestado}
+              vazio={hub.emprestimosVazioPeriodoEmprestado}
+              itens={emprestimosPeriodo.emprestado}
             />
             <ColunaHubEmprestimos
               titulo={hub.emprestimosColunaTomado}
               descricao={hub.emprestimosColunaTomadoSub}
-              vazio={hub.emprestimosVazioTomado}
-              itens={emprestimos.tomado}
+              vazio={hub.emprestimosVazioPeriodoTomado}
+              itens={emprestimosPeriodo.tomado}
             />
           </div>
         )}

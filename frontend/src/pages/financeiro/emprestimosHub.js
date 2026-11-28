@@ -90,6 +90,57 @@ export function agregarEmprestimosLedger(emprestimos = []) {
   };
 }
 
+/** Data de concessão no calendário, sem deslocar o dia por fuso. */
+export function partesDataConcessao(data) {
+  const iso = String(data ?? "").slice(0, 10);
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  if (!match) return null;
+  const ano = Number(match[1]);
+  const mes = Number(match[2]);
+  if (mes < 1 || mes > 12) return null;
+  return { ano, mes };
+}
+
+/**
+ * Faixa contínua do ano mais antigo ao mais recente encontrado na concessão,
+ * sempre incluindo o ano de referência. Anos futuros entram quando há concessão
+ * antecipada. A lista não é fixa no código.
+ */
+export function listarAnosConcessao(
+  emprestimos = [],
+  anoReferencia = new Date().getFullYear(),
+) {
+  const anos = new Set();
+  if (Number.isFinite(anoReferencia)) anos.add(anoReferencia);
+  for (const row of emprestimos || []) {
+    const partes = partesDataConcessao(row?.data);
+    if (partes) anos.add(partes.ano);
+  }
+  const presentes = Array.from(anos);
+  const inicio = Math.min(...presentes);
+  const fim = Math.max(...presentes);
+  const faixa = [];
+  for (let ano = fim; ano >= inicio; ano -= 1) faixa.push(ano);
+  return faixa;
+}
+
+/** Recorte visual pela data de concessão. `mes` vazio ou "todos" mantém o ano inteiro. */
+export function filtrarEmprestimosPorConcessao(
+  emprestimos = [],
+  { ano, mes } = {},
+) {
+  const anoNum = Number(ano);
+  const mesInformado = mes != null && mes !== "" && mes !== "todos";
+  const mesNum = mesInformado ? Number(mes) : null;
+
+  return (emprestimos || []).filter((row) => {
+    const partes = partesDataConcessao(row?.data);
+    if (!partes || partes.ano !== anoNum) return false;
+    if (mesNum != null && partes.mes !== mesNum) return false;
+    return true;
+  });
+}
+
 function chaveParte(tipo, escritorioId, obraId) {
   return tipo === "escritorio"
     ? `escritorio:${escritorioId ?? "—"}`

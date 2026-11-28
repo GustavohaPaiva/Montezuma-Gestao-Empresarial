@@ -262,6 +262,13 @@ export const homeDictionary = {
     emprestimosColunaTomadoSub: "Entrou no caixa. Saldo a devolver.",
     emprestimosVazioEmprestado: "Nada emprestado no momento",
     emprestimosVazioTomado: "Nada tomado no momento",
+    emprestimosVazioPeriodoEmprestado:
+      "Nenhum empréstimo em aberto concedido neste período",
+    emprestimosVazioPeriodoTomado:
+      "Nenhum empréstimo em aberto tomado neste período",
+    emprestimosFiltroAno: "Ano",
+    emprestimosFiltroMes: "Mês",
+    emprestimosFiltroTodosMeses: "Todos os meses",
     emprestimosVazioTitulo: "Nenhum empréstimo em aberto",
     emprestimosVazioDescricao:
       "Escritórios e Montezuma trocam entre si e podem emprestar para obra. Sai do caixa, não do mês.",
