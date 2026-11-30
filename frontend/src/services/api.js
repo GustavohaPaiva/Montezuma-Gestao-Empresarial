@@ -18,6 +18,7 @@ import {
   validarItemPedido,
 } from "../utils/pedidosUtils";
 import {
+  calcularValoresDetalhadosProjecao,
   calcularValoresPorTipo,
   normalizarItensProjecao,
 } from "../utils/projecaoUtils";
@@ -36,6 +37,23 @@ function projecaoPayloadComValoresDerivados(payload) {
   );
   const valores = calcularValoresPorTipo(itens);
   return { itens, ...valores };
+}
+
+function projecaoValoresDetalhadosPayload(dados) {
+  if (
+    dados?.valor_investimento === undefined &&
+    dados?.valor_financiado === undefined
+  ) {
+    return {};
+  }
+  const detalhados = calcularValoresDetalhadosProjecao({
+    valor_investimento: dados.valor_investimento,
+    valor_financiado: dados.valor_financiado,
+  });
+  return {
+    valor_investimento: detalhados.valor_investimento,
+    valor_financiado: detalhados.valor_financiado,
+  };
 }
 
 function normalizeCnpjNif(val) {
@@ -5422,6 +5440,8 @@ export const api = {
       valor_obra: derivados.valor_obra,
       itens: derivados.itens,
       observacoes: payload.observacoes?.trim() || null,
+      ...projecaoValoresDetalhadosPayload(payload),
+      exibir_valores_detalhados: payload.exibir_valores_detalhados,
     });
     if (!row.nome) throw new Error("Nome da projeção é obrigatório.");
     const { data, error } = await supabase
@@ -5450,6 +5470,8 @@ export const api = {
       valor_obra: derivados?.valor_obra,
       itens: derivados?.itens,
       observacoes: dados.observacoes?.trim(),
+      ...projecaoValoresDetalhadosPayload(dados),
+      exibir_valores_detalhados: dados.exibir_valores_detalhados,
     });
     const { data, error } = await supabase
       .from("projecoes")

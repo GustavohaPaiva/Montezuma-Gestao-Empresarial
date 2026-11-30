@@ -2,11 +2,14 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import {
   ArrowLeft,
+  Banknote,
   ClipboardList,
   Download,
+  EyeOff,
   FileSpreadsheet,
   Hammer,
   HardHat,
+  Landmark,
   MapPin,
   Package,
   Pencil,
@@ -17,17 +20,18 @@ import {
   Wallet,
 } from "lucide-react";
 import BaseButton from "../../components/gerais/BaseButton";
+import BaseInput from "../../components/gerais/BaseInput";
 import BaseModal from "../../components/gerais/BaseModal";
 import LoadingPainel from "../../components/gerais/LoadingPainel";
 import PdfPreviewModal from "../../components/gerais/PdfPreviewModal";
 import ModalProjecao from "../../components/modals/ModalProjecao";
 import ProjecaoSecaoPainel from "../../components/projecoes/ProjecaoSecaoPainel";
 import ModalProjecaoItem from "../../components/modals/ModalProjecaoItem";
-import StatusProjecaoBadge from "../../components/projecoes/StatusProjecaoBadge";
 import { api } from "../../services/api";
 import { gerarPdfProjecao } from "../../utils/projecaoPdf";
 import {
   calcularTotalProjecao,
+  calcularValoresDetalhadosProjecao,
   labelTipoProjecaoItem,
   calcularValoresPorTipo,
   formatarDataProjecao,
@@ -61,6 +65,19 @@ export default function ProjecaoDetalhe() {
 
   const [itens, setItens] = useState([]);
   const [observacoes, setObservacoes] = useState("");
+  const [valorInvestimento, setValorInvestimento] = useState("0");
+  const [valorFinanciado, setValorFinanciado] = useState("0");
+  const [exibirValoresDetalhados, setExibirValoresDetalhados] = useState(false);
+
+  const aplicarValoresDetalhadosNaTela = useCallback((row) => {
+    const detalhados = calcularValoresDetalhadosProjecao({
+      valor_investimento: row?.valor_investimento,
+      valor_financiado: row?.valor_financiado,
+    });
+    setValorInvestimento(String(detalhados.valor_investimento));
+    setValorFinanciado(String(detalhados.valor_financiado));
+    setExibirValoresDetalhados(Boolean(row?.exibir_valores_detalhados));
+  }, []);
 
   const carregar = useCallback(async () => {
     if (!id) return;
@@ -76,6 +93,7 @@ export default function ProjecaoDetalhe() {
       setProjecao(sync);
       setItens(normalizarItensProjecao(sync.itens));
       setObservacoes(sync.observacoes ?? "");
+      aplicarValoresDetalhadosNaTela(sync);
       setErro(null);
     } catch (e) {
       console.error("[ProjecaoDetalhe] carregar:", e);
@@ -84,13 +102,22 @@ export default function ProjecaoDetalhe() {
     } finally {
       setLoading(false);
     }
-  }, [id]);
+  }, [id, aplicarValoresDetalhadosNaTela]);
 
   useEffect(() => {
     carregar();
   }, [carregar]);
 
   const valoresPorTipo = useMemo(() => calcularValoresPorTipo(itens), [itens]);
+
+  const valoresDetalhados = useMemo(
+    () =>
+      calcularValoresDetalhadosProjecao({
+        valor_investimento: valorInvestimento,
+        valor_financiado: valorFinanciado,
+      }),
+    [valorInvestimento, valorFinanciado],
+  );
 
   const totalPreview = useMemo(
     () =>
@@ -111,29 +138,64 @@ export default function ProjecaoDetalhe() {
         ...projecao,
         itens: normalizarItensProjecao(itens),
         observacoes,
+        valor_investimento: valoresDetalhados.valor_investimento,
+        valor_financiado: valoresDetalhados.valor_financiado,
+        exibir_valores_detalhados: exibirValoresDetalhados,
       }),
-    [projecao, itens, observacoes],
+    [projecao, itens, observacoes, valoresDetalhados, exibirValoresDetalhados],
   );
 
   const persistirProjecao = useCallback(
-    async ({ itens: itensPayload, observacoes: obsPayload } = {}) => {
+    async ({
+      itens: itensPayload,
+      observacoes: obsPayload,
+      valor_investimento: investimentoPayload,
+      valor_financiado: financiadoPayload,
+      exibir_valores_detalhados: exibirPayload,
+    } = {}) => {
       if (!projecao?.id) return;
       const lista = normalizarItensProjecao(itensPayload ?? itens);
       const obs =
         obsPayload !== undefined
           ? String(obsPayload).trim()
           : observacoes.trim();
+      const detalhados = calcularValoresDetalhadosProjecao({
+        valor_investimento:
+          investimentoPayload !== undefined
+            ? investimentoPayload
+            : valorInvestimento,
+        valor_financiado:
+          financiadoPayload !== undefined
+            ? financiadoPayload
+            : valorFinanciado,
+      });
+      const exibir =
+        exibirPayload !== undefined
+          ? Boolean(exibirPayload)
+          : exibirValoresDetalhados;
       const atualizada = await api.updateProjecao(projecao.id, {
         itens: lista,
         observacoes: obs,
+        valor_investimento: detalhados.valor_investimento,
+        valor_financiado: detalhados.valor_financiado,
+        exibir_valores_detalhados: exibir,
       });
       const sync = sincronizarProjecaoComItens(atualizada);
       setProjecao(sync);
       setItens(normalizarItensProjecao(sync.itens));
       setObservacoes(sync.observacoes ?? "");
+      aplicarValoresDetalhadosNaTela(sync);
       return sync;
     },
-    [projecao?.id, itens, observacoes],
+    [
+      projecao?.id,
+      itens,
+      observacoes,
+      valorInvestimento,
+      valorFinanciado,
+      exibirValoresDetalhados,
+      aplicarValoresDetalhadosNaTela,
+    ],
   );
 
   const abrirModalNovoItem = () => setModalItem({ modo: "criar" });
@@ -177,6 +239,75 @@ export default function ProjecaoDetalhe() {
       console.error("[ProjecaoDetalhe] salvar observações:", e);
       alert(e?.message || "Não foi possível salvar as observações.");
     }
+  };
+
+  const salvarValoresDetalhados = async (investimento, financiado) => {
+    const detalhados = calcularValoresDetalhadosProjecao({
+      valor_investimento:
+        investimento !== undefined ? investimento : valorInvestimento,
+      valor_financiado:
+        financiado !== undefined ? financiado : valorFinanciado,
+    });
+    setValorInvestimento(String(detalhados.valor_investimento));
+    setValorFinanciado(String(detalhados.valor_financiado));
+    try {
+      await persistirProjecao({
+        valor_investimento: detalhados.valor_investimento,
+        valor_financiado: detalhados.valor_financiado,
+      });
+    } catch (e) {
+      console.error("[ProjecaoDetalhe] salvar valores detalhados:", e);
+      alert(e?.message || "Não foi possível salvar os valores detalhados.");
+      await carregar();
+    }
+  };
+
+  const alternarValoresDetalhados = async () => {
+    const next = !exibirValoresDetalhados;
+    setExibirValoresDetalhados(next);
+    try {
+      await persistirProjecao({ exibir_valores_detalhados: next });
+    } catch (e) {
+      console.error("[ProjecaoDetalhe] alternar valores detalhados:", e);
+      alert(
+        e?.message || "Não foi possível atualizar a exibição dos valores.",
+      );
+      await carregar();
+    }
+  };
+
+  const onChangeInvestimento = (e) => {
+    setValorInvestimento(e.target.value);
+  };
+
+  const onChangeFinanciado = (e) => {
+    setValorFinanciado(e.target.value);
+  };
+
+  const onBlurInvestimento = () => {
+    const detalhados = calcularValoresDetalhadosProjecao({
+      valor_investimento: valorInvestimento,
+      valor_financiado: valorFinanciado,
+    });
+    setValorInvestimento(String(detalhados.valor_investimento));
+    setValorFinanciado(String(detalhados.valor_financiado));
+    salvarValoresDetalhados(
+      detalhados.valor_investimento,
+      detalhados.valor_financiado,
+    );
+  };
+
+  const onBlurFinanciado = () => {
+    const detalhados = calcularValoresDetalhadosProjecao({
+      valor_investimento: valorInvestimento,
+      valor_financiado: valorFinanciado,
+    });
+    setValorInvestimento(String(detalhados.valor_investimento));
+    setValorFinanciado(String(detalhados.valor_financiado));
+    salvarValoresDetalhados(
+      detalhados.valor_investimento,
+      detalhados.valor_financiado,
+    );
   };
 
   const salvarDadosBasicos = async (dados) => {
@@ -260,7 +391,24 @@ export default function ProjecaoDetalhe() {
               </h1>
             </div>
           </div>
-          <div className="flex w-full gap-2 flex-row sm:justify-end">
+          <div className="flex w-full gap-2 flex-row flex-wrap sm:justify-end">
+            <BaseButton
+              variant="outline"
+              size="sm"
+              className="w-full sm:w-auto"
+              icon={
+                exibirValoresDetalhados ? (
+                  <EyeOff className="h-4 w-4" />
+                ) : (
+                  <Landmark className="h-4 w-4" />
+                )
+              }
+              onClick={alternarValoresDetalhados}
+            >
+              {exibirValoresDetalhados
+                ? "Ocultar valores detalhados"
+                : "Adicionar valores detalhados"}
+            </BaseButton>
             <BaseButton
               variant="outline"
               size="sm"
@@ -407,6 +555,57 @@ export default function ProjecaoDetalhe() {
               </div>
             </ProjecaoSecaoPainel>
           </div>
+
+          {exibirValoresDetalhados ? (
+            <div className={projecaoGrid3Class}>
+              <ProjecaoSecaoPainel
+                titulo="Valor do investimento"
+                descricao="Valor total do investimento da proposta"
+                icon={<Landmark className="h-5 w-5" />}
+                iconTheme="primary"
+              >
+                <label className={labelCampoClass}>Valor (R$)</label>
+                <BaseInput
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={valorInvestimento}
+                  onChange={onChangeInvestimento}
+                  onBlur={onBlurInvestimento}
+                />
+              </ProjecaoSecaoPainel>
+
+              <ProjecaoSecaoPainel
+                titulo="Valor financiado"
+                descricao="Parcela coberta por financiamento"
+                icon={<Banknote className="h-5 w-5" />}
+                iconTheme="blue"
+              >
+                <label className={labelCampoClass}>Valor (R$)</label>
+                <BaseInput
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  max={valoresDetalhados.valor_investimento || undefined}
+                  value={valorFinanciado}
+                  onChange={onChangeFinanciado}
+                  onBlur={onBlurFinanciado}
+                />
+              </ProjecaoSecaoPainel>
+
+              <ProjecaoSecaoPainel
+                titulo="Recurso próprio"
+                descricao="Investimento menos o valor financiado"
+                icon={<Wallet className="h-5 w-5" />}
+                iconTheme="emerald"
+              >
+                <label className={labelCampoClass}>Valor (R$)</label>
+                <div className={valorSomenteLeituraClass}>
+                  {formatarMoedaBRL(valoresDetalhados.valor_recurso_proprio)}
+                </div>
+              </ProjecaoSecaoPainel>
+            </div>
+          ) : null}
 
           <ProjecaoSecaoPainel
             titulo="Lançamento de itens"

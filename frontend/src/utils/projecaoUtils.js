@@ -158,6 +158,24 @@ export function calcularTotalProjecao(projecao) {
   return doc + proj + obra + maoDeObra + materiais;
 }
 
+/**
+ * Normaliza investimento/financiado (>= 0, financiado <= investimento)
+ * e deriva o recurso próprio.
+ */
+export function calcularValoresDetalhadosProjecao({
+  valor_investimento,
+  valor_financiado,
+} = {}) {
+  const investimento = Math.max(0, parseFloat(valor_investimento) || 0);
+  const financiadoBruto = Math.max(0, parseFloat(valor_financiado) || 0);
+  const financiado = Math.min(financiadoBruto, investimento);
+  return {
+    valor_investimento: investimento,
+    valor_financiado: financiado,
+    valor_recurso_proprio: investimento - financiado,
+  };
+}
+
 export function statusProjecaoBadgeClass(status) {
   const s = String(status || "Rascunho")
     .trim()

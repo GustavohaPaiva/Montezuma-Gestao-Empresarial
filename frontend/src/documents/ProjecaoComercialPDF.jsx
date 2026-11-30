@@ -9,6 +9,7 @@ import {
 import logo from "../assets/logos/logo sem fundo.png";
 import {
   calcularTotalProjecao,
+  calcularValoresDetalhadosProjecao,
   formatarDataProjecao,
   formatarMoedaProjecao,
   formatarPeriodoProjecao,
@@ -21,10 +22,6 @@ function textoPreenchido(valor) {
   if (valor == null) return false;
   const s = String(valor).trim();
   return s.length > 0 && s !== "—";
-}
-
-function valorEtapaPositivo(valor) {
-  return (parseFloat(valor) || 0) > 0;
 }
 
 const COR_PRIMARIA = "#DC3B0B";
@@ -95,6 +92,42 @@ const styles = StyleSheet.create({
     marginBottom: 1,
   },
   chipValue: { fontSize: 9, fontFamily: "Helvetica-Bold" },
+  cardsRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 6,
+    marginTop: 2,
+  },
+  valorCard: {
+    width: "31%",
+    flexGrow: 1,
+    minWidth: "28%",
+    paddingVertical: 8,
+    paddingHorizontal: 8,
+    borderRadius: 5,
+    borderWidth: 0.6,
+    borderColor: COR_DIVISOR,
+    backgroundColor: COR_FUNDO,
+  },
+  valorCardHighlight: {
+    borderColor: COR_PRIMARIA,
+    backgroundColor: "#FEF3EF",
+  },
+  valorCardLabel: {
+    fontSize: 7,
+    color: COR_MUTED,
+    textTransform: "uppercase",
+    letterSpacing: 0.4,
+    marginBottom: 3,
+  },
+  valorCardValue: {
+    fontSize: 9.5,
+    fontFamily: "Helvetica-Bold",
+    color: COR_TEXTO,
+  },
+  valorCardValueHighlight: {
+    color: COR_PRIMARIA,
+  },
   table: {
     borderWidth: 0.6,
     borderColor: COR_DIVISOR,
@@ -128,15 +161,6 @@ const styles = StyleSheet.create({
   tableRowAlt: { backgroundColor: COR_FUNDO },
   tableCell: { fontSize: 8.5, textAlign: "center" },
   tableCellLeft: { fontSize: 8.5, textAlign: "left" },
-  valorLinha: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    paddingVertical: 4,
-    borderBottomWidth: 0.4,
-    borderBottomColor: COR_DIVISOR,
-  },
-  valorLinhaLabel: { fontSize: 9, color: COR_TEXTO },
-  valorLinhaValue: { fontSize: 9, fontFamily: "Helvetica-Bold" },
   totalBar: {
     marginTop: 10,
     flexDirection: "row",
@@ -190,12 +214,18 @@ function ChipDataProposta({ label, dataString }) {
   return <Chip label={label} value={formatada} />;
 }
 
-function LinhaValor({ label, valor }) {
-  if (!valorEtapaPositivo(valor)) return null;
+function ValorCard({ label, valor, highlight = false }) {
   return (
-    <View style={styles.valorLinha}>
-      <Text style={styles.valorLinhaLabel}>{label}</Text>
-      <Text style={styles.valorLinhaValue}>
+    <View
+      style={[styles.valorCard, highlight ? styles.valorCardHighlight : null]}
+    >
+      <Text style={styles.valorCardLabel}>{label}</Text>
+      <Text
+        style={[
+          styles.valorCardValue,
+          highlight ? styles.valorCardValueHighlight : null,
+        ]}
+      >
         R$ {formatarMoedaProjecao(valor)}
       </Text>
     </View>
@@ -217,14 +247,20 @@ export default function ProjecaoComercialPDF({ projecao = {} }) {
   );
   const totalGeral = calcularTotalProjecao({ ...p, itens });
   const dataEmissao = new Date().toISOString();
+  const detalhados = calcularValoresDetalhadosProjecao({
+    valor_investimento: p.valor_investimento,
+    valor_financiado: p.valor_financiado,
+  });
+  const mostrarValoresDetalhados = Boolean(p.exibir_valores_detalhados);
 
-  const etapasComValor = [
+  const cardsEtapa = [
     { label: "Documentação", valor: p.valor_documentacao },
     { label: "Projeto", valor: p.valor_projeto },
     { label: "Obra", valor: p.valor_obra },
     { label: "Mão de Obra", valor: p.valor_mao_de_obra },
     { label: "Materiais", valor: p.valor_materiais },
-  ].filter((e) => valorEtapaPositivo(e.valor));
+    { label: "Total da proposta", valor: totalGeral, highlight: true },
+  ].filter((card) => (parseFloat(card.valor) || 0) > 0);
 
   const temIdentificacao =
     textoPreenchido(p.nome) ||
@@ -277,16 +313,40 @@ export default function ProjecaoComercialPDF({ projecao = {} }) {
           </View>
         ) : null}
 
-        {etapasComValor.length > 0 ? (
+        {cardsEtapa.length > 0 ? (
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Valores por etapa</Text>
-            {etapasComValor.map((etapa) => (
-              <LinhaValor
-                key={etapa.label}
-                label={etapa.label}
-                valor={etapa.valor}
+            <Text style={styles.sectionTitle}>Resumo de valores</Text>
+            <View style={styles.cardsRow}>
+              {cardsEtapa.map((card) => (
+                <ValorCard
+                  key={card.label}
+                  label={card.label}
+                  valor={card.valor}
+                  highlight={card.highlight}
+                />
+              ))}
+            </View>
+          </View>
+        ) : null}
+
+        {mostrarValoresDetalhados ? (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Valores detalhados</Text>
+            <View style={styles.cardsRow}>
+              <ValorCard
+                label="Valor do investimento"
+                valor={detalhados.valor_investimento}
               />
-            ))}
+              <ValorCard
+                label="Valor financiado"
+                valor={detalhados.valor_financiado}
+              />
+              <ValorCard
+                label="Recurso próprio"
+                valor={detalhados.valor_recurso_proprio}
+                highlight
+              />
+            </View>
           </View>
         ) : null}
 
