@@ -32,6 +32,7 @@ import { gerarPdfProjecao } from "../../utils/projecaoPdf";
 import {
   calcularTotalProjecao,
   calcularValoresDetalhadosProjecao,
+  formatarMoedaInput,
   labelTipoProjecaoItem,
   calcularValoresPorTipo,
   formatarDataProjecao,
@@ -65,8 +66,8 @@ export default function ProjecaoDetalhe() {
 
   const [itens, setItens] = useState([]);
   const [observacoes, setObservacoes] = useState("");
-  const [valorInvestimento, setValorInvestimento] = useState("0");
-  const [valorFinanciado, setValorFinanciado] = useState("0");
+  const [valorInvestimento, setValorInvestimento] = useState("0,00");
+  const [valorFinanciado, setValorFinanciado] = useState("0,00");
   const [exibirValoresDetalhados, setExibirValoresDetalhados] = useState(false);
 
   const aplicarValoresDetalhadosNaTela = useCallback((row) => {
@@ -74,8 +75,8 @@ export default function ProjecaoDetalhe() {
       valor_investimento: row?.valor_investimento,
       valor_financiado: row?.valor_financiado,
     });
-    setValorInvestimento(String(detalhados.valor_investimento));
-    setValorFinanciado(String(detalhados.valor_financiado));
+    setValorInvestimento(formatarMoedaInput(detalhados.valor_investimento));
+    setValorFinanciado(formatarMoedaInput(detalhados.valor_financiado));
     setExibirValoresDetalhados(Boolean(row?.exibir_valores_detalhados));
   }, []);
 
@@ -165,9 +166,7 @@ export default function ProjecaoDetalhe() {
             ? investimentoPayload
             : valorInvestimento,
         valor_financiado:
-          financiadoPayload !== undefined
-            ? financiadoPayload
-            : valorFinanciado,
+          financiadoPayload !== undefined ? financiadoPayload : valorFinanciado,
       });
       const exibir =
         exibirPayload !== undefined
@@ -245,11 +244,10 @@ export default function ProjecaoDetalhe() {
     const detalhados = calcularValoresDetalhadosProjecao({
       valor_investimento:
         investimento !== undefined ? investimento : valorInvestimento,
-      valor_financiado:
-        financiado !== undefined ? financiado : valorFinanciado,
+      valor_financiado: financiado !== undefined ? financiado : valorFinanciado,
     });
-    setValorInvestimento(String(detalhados.valor_investimento));
-    setValorFinanciado(String(detalhados.valor_financiado));
+    setValorInvestimento(formatarMoedaInput(detalhados.valor_investimento));
+    setValorFinanciado(formatarMoedaInput(detalhados.valor_financiado));
     try {
       await persistirProjecao({
         valor_investimento: detalhados.valor_investimento,
@@ -269,19 +267,17 @@ export default function ProjecaoDetalhe() {
       await persistirProjecao({ exibir_valores_detalhados: next });
     } catch (e) {
       console.error("[ProjecaoDetalhe] alternar valores detalhados:", e);
-      alert(
-        e?.message || "Não foi possível atualizar a exibição dos valores.",
-      );
+      alert(e?.message || "Não foi possível atualizar a exibição dos valores.");
       await carregar();
     }
   };
 
   const onChangeInvestimento = (e) => {
-    setValorInvestimento(e.target.value);
+    setValorInvestimento(formatarMoedaInput(e.target.value));
   };
 
   const onChangeFinanciado = (e) => {
-    setValorFinanciado(e.target.value);
+    setValorFinanciado(formatarMoedaInput(e.target.value));
   };
 
   const onBlurInvestimento = () => {
@@ -289,8 +285,8 @@ export default function ProjecaoDetalhe() {
       valor_investimento: valorInvestimento,
       valor_financiado: valorFinanciado,
     });
-    setValorInvestimento(String(detalhados.valor_investimento));
-    setValorFinanciado(String(detalhados.valor_financiado));
+    setValorInvestimento(formatarMoedaInput(detalhados.valor_investimento));
+    setValorFinanciado(formatarMoedaInput(detalhados.valor_financiado));
     salvarValoresDetalhados(
       detalhados.valor_investimento,
       detalhados.valor_financiado,
@@ -302,8 +298,8 @@ export default function ProjecaoDetalhe() {
       valor_investimento: valorInvestimento,
       valor_financiado: valorFinanciado,
     });
-    setValorInvestimento(String(detalhados.valor_investimento));
-    setValorFinanciado(String(detalhados.valor_financiado));
+    setValorInvestimento(formatarMoedaInput(detalhados.valor_investimento));
+    setValorFinanciado(formatarMoedaInput(detalhados.valor_financiado));
     salvarValoresDetalhados(
       detalhados.valor_investimento,
       detalhados.valor_financiado,
@@ -566,9 +562,8 @@ export default function ProjecaoDetalhe() {
               >
                 <label className={labelCampoClass}>Valor (R$)</label>
                 <BaseInput
-                  type="number"
-                  min="0"
-                  step="0.01"
+                  type="text"
+                  inputMode="numeric"
                   value={valorInvestimento}
                   onChange={onChangeInvestimento}
                   onBlur={onBlurInvestimento}
@@ -583,10 +578,8 @@ export default function ProjecaoDetalhe() {
               >
                 <label className={labelCampoClass}>Valor (R$)</label>
                 <BaseInput
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  max={valoresDetalhados.valor_investimento || undefined}
+                  type="text"
+                  inputMode="numeric"
                   value={valorFinanciado}
                   onChange={onChangeFinanciado}
                   onBlur={onBlurFinanciado}

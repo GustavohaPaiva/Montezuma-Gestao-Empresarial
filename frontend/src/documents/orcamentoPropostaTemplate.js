@@ -72,7 +72,7 @@ export const ORCAMENTO_ITENS_FIXOS = {
   },
 
   tramites: {
-    titulo: "",
+    titulo: "Trâmites",
     descricao: "",
   },
 };

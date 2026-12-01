@@ -158,6 +158,37 @@ export function calcularTotalProjecao(projecao) {
   return doc + proj + obra + maoDeObra + materiais;
 }
 
+/** Formata valor monetário pt-BR enquanto o usuário digita (dígitos = centavos). */
+export function formatarMoedaInput(valor) {
+  if (typeof valor === "number" && Number.isFinite(valor)) {
+    return Math.max(0, valor).toLocaleString("pt-BR", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
+  }
+  const digitos = String(valor ?? "").replace(/\D/g, "");
+  const numero = parseInt(digitos || "0", 10) / 100;
+  return numero.toLocaleString("pt-BR", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+}
+
+/** Converte string formatada (pt-BR) ou número para float. */
+export function parseMoedaInput(valor) {
+  if (typeof valor === "number") {
+    return Number.isFinite(valor) ? Math.max(0, valor) : 0;
+  }
+  const s = String(valor ?? "").trim();
+  if (!s) return 0;
+  if (/^\d+(\.\d+)?$/.test(s)) return Math.max(0, parseFloat(s) || 0);
+  const normalizado = s
+    .replace(/\./g, "")
+    .replace(",", ".")
+    .replace(/[^\d.-]/g, "");
+  return Math.max(0, parseFloat(normalizado) || 0);
+}
+
 /**
  * Normaliza investimento/financiado (>= 0, financiado <= investimento)
  * e deriva o recurso próprio.
@@ -166,8 +197,8 @@ export function calcularValoresDetalhadosProjecao({
   valor_investimento,
   valor_financiado,
 } = {}) {
-  const investimento = Math.max(0, parseFloat(valor_investimento) || 0);
-  const financiadoBruto = Math.max(0, parseFloat(valor_financiado) || 0);
+  const investimento = parseMoedaInput(valor_investimento);
+  const financiadoBruto = parseMoedaInput(valor_financiado);
   const financiado = Math.min(financiadoBruto, investimento);
   return {
     valor_investimento: investimento,

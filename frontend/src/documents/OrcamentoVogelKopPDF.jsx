@@ -509,9 +509,7 @@ export default function OrcamentoVogelKopPDF({ orcamento }) {
   );
   const infoGerais = formatarInfoGeraisCabecalho(dataRef);
   const mesAnoCapa = formatarMesAnoCapa(dataRef);
-  const total =
-    calcularTotalValoresProposta(proposta.valores) -
-    (Number(proposta.valores?.tramites) || 0);
+  const total = calcularTotalValoresProposta(proposta.valores);
 
   const linhasTecnico = linhasPdf(proposta.tecnico, ROTULO_TECNICO_PDF);
   const linhasRender = linhasPdf(proposta.renderizacoes, ROTULO_RENDER_PDF);
@@ -696,7 +694,6 @@ export default function OrcamentoVogelKopPDF({ orcamento }) {
         alturaBlocoOrc(
           itensTramites,
           ORCAMENTO_ITENS_FIXOS.tramites.titulo,
-          itensTramites.length ? ORCAMENTO_ITENS_FIXOS.tramites.descricao : "",
         ) +
         48,
       render: (st) => (
@@ -732,15 +729,13 @@ export default function OrcamentoVogelKopPDF({ orcamento }) {
             comMarcador
             styles={st}
           />
-          {itensTramites.length > 0 ? (
-            <BlocoOrcamento
-              titulo={ORCAMENTO_ITENS_FIXOS.tramites.titulo}
-              texto={ORCAMENTO_ITENS_FIXOS.tramites.descricao}
-              //itens={itensTramites}
-              comMarcador
-              styles={st}
-            />
-          ) : null}
+          <BlocoOrcamento
+            titulo={ORCAMENTO_ITENS_FIXOS.tramites.titulo}
+            valor={proposta.valores.tramites}
+            itens={itensTramites}
+            comMarcador
+            styles={st}
+          />
           <View style={st.totalBar}>
             <Text style={st.totalText}>
               Investimento geral: {formatarMoedaBRL(total)}
